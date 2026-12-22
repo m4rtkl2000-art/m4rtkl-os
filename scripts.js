@@ -249,6 +249,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }, false);
 
+  // Prevents right-click context menu
+  document.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  }, false);
+
   // --- CORE FUNCTIONS ---
 
   /**
