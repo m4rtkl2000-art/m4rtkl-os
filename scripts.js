@@ -217,11 +217,6 @@ if (chatInput) {
 // --- INITIALIZE ON DOM LOAD ---
 document.addEventListener("DOMContentLoaded", () => {
   // --- SELECT DOM ELEMENTS ---
-  const bootScreen = document.getElementById("boot-screen");
-  const mainInterface = document.getElementById("main-interface");
-  const btnInitialize = document.getElementById("btn-initialize");
-  const btnDisconnect = document.getElementById("btn-disconnect");
-  const bootLogs = document.getElementById("boot-logs");
   const navLinks = document.querySelectorAll(".nav-link[data-target]");
   const sections = document.querySelectorAll(".content-section");
   const viewTitle = document.getElementById("view-title");
@@ -234,17 +229,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const VALID_SECTIONS = Array.from(navLinks).map((l) => l.getAttribute("data-target"));
   const commandHistory = [];
   let historyIndex = -1;
-  let isBootTransitioning = false;
-
-  const logSequences = [
-    "LOADER: [OK] System image found",
-    "KERNEL: Loading drivers...",
-    "NETWORK: Handshake with 127.0.0.1",
-    "SECURITY: RSA 4096-bit verified",
-    "UI: Pre-rendering glass panels...",
-    "READY: Waiting for user signal",
-    'INFO: PRESS "INITIALIZE SESSION" OR HIT [ENTER]',
-  ];
 
   const COMMANDS = {
     help: "Available commands: [about, cd <section>, clear, contact, ls, mcu, projects, skills, status]\nTip: Use Up/Down arrows for command history.",
@@ -266,25 +250,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }, false);
 
   // --- CORE FUNCTIONS ---
-
-  /**
-   * Simulates a system boot sequence by printing logs sequentially.
-   */
-  function startBootAnimation() {
-    if (!bootLogs) return;
-    bootLogs.innerHTML = "";
-    let i = 0;
-    const interval = setInterval(() => {
-      if (i >= logSequences.length) {
-        clearInterval(interval);
-        return;
-      }
-      const log = document.createElement("div");
-      log.innerText = `> ${logSequences[i]}`;
-      bootLogs.appendChild(log);
-      i++;
-    }, 400);
-  }
 
   /**
    * Switches the active content section and optionally syncs the URL hash.
@@ -388,57 +353,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // --- INTERFACE EVENT LISTENERS ---
 
-  function initializeSession() {
-    if (!bootScreen || !mainInterface || isBootTransitioning) return;
-    isBootTransitioning = true;
-    bootScreen.classList.add("glitch-active");
-    setTimeout(() => {
-      bootScreen.style.opacity = "0";
-      bootScreen.style.transform = "scale(1.1)";
-      setTimeout(() => {
-        bootScreen.style.display = "none";
-        bootScreen.classList.remove("glitch-active");
-        mainInterface.style.display = "block";
-        setTimeout(() => (mainInterface.style.opacity = "1"), 50);
-        isBootTransitioning = false;
-        if (homeSection && homeSection.classList.contains("active") && input) {
-          input.focus();
-        }
-      }, 800);
-    }, 600);
-  }
-
-  if (btnInitialize) {
-    btnInitialize.addEventListener("click", initializeSession);
-  }
-
-  // Allow pressing Enter on the boot screen to initialize session
-  document.addEventListener("keydown", (e) => {
-    if (
-      e.key === "Enter" &&
-      bootScreen &&
-      bootScreen.style.display !== "none" &&
-      !isBootTransitioning
-    ) {
-      initializeSession();
-    }
-  });
-
-  if (btnDisconnect) {
-    btnDisconnect.addEventListener("click", () => {
-      document.body.classList.add("glitch-active");
-      mainInterface.style.opacity = "0";
-      setTimeout(() => {
-        document.body.classList.remove("glitch-active");
-        mainInterface.style.display = "none";
-        bootScreen.style.display = "flex";
-        bootScreen.style.opacity = "1";
-        bootScreen.style.transform = "scale(1)";
-        startBootAnimation();
-      }, 800);
-    });
-  }
-
   navLinks.forEach((link) => {
     link.addEventListener("click", () => {
       const target = link.getAttribute("data-target");
@@ -500,7 +414,6 @@ document.addEventListener("DOMContentLoaded", () => {
   if (VALID_SECTIONS.includes(initialHash)) {
     switchSection(initialHash, false);
   }
-  startBootAnimation();
   updateStats();
   setInterval(updateStats, 2000);
 });
