@@ -247,11 +247,12 @@ document.addEventListener("DOMContentLoaded", () => {
   ];
 
   const COMMANDS = {
-    help: "Available commands: [about, cd <section>, clear, contact, ls, projects, skills, status]\nTip: Use Up/Down arrows for command history.",
+    help: "Available commands: [about, cd <section>, clear, contact, ls, mcu, projects, skills, status]\nTip: Use Up/Down arrows for command history.",
     ls: `Sections: ${VALID_SECTIONS.join(", ")}`,
-    about: "Identity: Amateur Developer/Editor\nFocus: Building something interesting!.\nLocation: TH, South East Asia",
+    about: "Identity: Amateur Developer / Editor / DIY Maker\nFocus: Building practical tools, ESP32/MCU gadgets & creative DIY projects.\nLocation: TH, South East Asia",
+    mcu: "Hardware & DIY Lab:\n> Platform: ESP32 & Microcontrollers (MCU)\n> Interests: IoT, Sensors, Custom Gadgets & Practical DIY Prototyping",
     projects: "Executing search...\n> 01 / VideoToolPro (Video Downloader & Merger)\n> 02 / Disk-Activity-Monitor (Windows Disk & Threat Monitor)",
-    skills: "Coding: JavaScript, Python, C++, HTML, CSS\nEditing: Premiere Pro, After Effects, CapCut, DaVinci Resolve",
+    skills: "Coding: JavaScript, Python, C++, Rust, HTML, CSS\nEditing: Premiere Pro, After Effects, CapCut, DaVinci Resolve\nHardware/DIY: ESP32, MCU, Sensors & DIY Prototyping",
     contact: "Email: m4rtkl2000@proton.me\nGitHub: github.com/m4rtkl2000-art\nX: x.com/M4RTK_",
     status: "System: Operational\nUptime: 10,432 hours\nLatency: 24ms",
   };
