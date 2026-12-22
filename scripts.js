@@ -48,7 +48,13 @@ function formatTime(seconds) {
 }
 
 function updateVideoUI() {
-	if (!video.duration) return;
+	if (!video || !progressBar || !timeDisplay || !timelineTimestamp) return;
+	if (!video.duration || isNaN(video.duration)) {
+		progressBar.style.width = "0%";
+		timeDisplay.innerText = "00:00 / 00:00";
+		timelineTimestamp.innerText = "00:00:00:00";
+		return;
+	}
 	const percent = (video.currentTime / video.duration) * 100;
 	progressBar.style.width = `${percent}%`;
 	
@@ -59,6 +65,22 @@ function updateVideoUI() {
 	// Frame calculation simulation (30fps)
 	const frames = Math.floor((video.currentTime % 1) * 30);
 	timelineTimestamp.innerText = `00:${current}:${frames.toString().padStart(2, '0')}`;
+}
+
+if (video) {
+	video.addEventListener('timeupdate', updateVideoUI);
+	video.addEventListener('loadedmetadata', updateVideoUI);
+	video.addEventListener('ended', stopVideo);
+}
+
+if (timelineTrack && video) {
+	timelineTrack.addEventListener('click', (e) => {
+		if (!video.duration || isNaN(video.duration)) return;
+		const rect = timelineTrack.getBoundingClientRect();
+		const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+		video.currentTime = ratio * video.duration;
+		updateVideoUI();
+	});
 }
 
 function setSource(src, type) {
@@ -122,7 +144,17 @@ function sendMessage() {
   if (input && container && input.value.trim() !== "") {
     const msg = document.createElement("div");
     msg.className = "flex gap-3";
-    msg.innerHTML = `<span class="text-green-500">YOU:</span><span class="text-gray-500">${input.value}</span>`;
+
+    const sender = document.createElement("span");
+    sender.className = "text-green-500";
+    sender.textContent = "YOU:";
+
+    const body = document.createElement("span");
+    body.className = "text-gray-300";
+    body.textContent = input.value.trim();
+
+    msg.appendChild(sender);
+    msg.appendChild(body);
     container.appendChild(msg);
     input.value = "";
     container.scrollTop = container.scrollHeight;
@@ -196,9 +228,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const input = document.getElementById("command-input");
   const outputLog = document.getElementById("output-log");
   const screen = document.getElementById("terminal-screen");
-  const debugContent = document.getElementById("debug-log-content") || document.getElementById("debug-console");
+  const homeSection = document.getElementById("home-section");
 
   // --- CONFIGURATION ---
+  const VALID_SECTIONS = Array.from(navLinks).map((l) => l.getAttribute("data-target"));
+  const commandHistory = [];
+  let historyIndex = -1;
+  let isBootTransitioning = false;
+
   const logSequences = [
     "LOADER: [OK] System image found",
     "KERNEL: Loading drivers...",
@@ -206,15 +243,16 @@ document.addEventListener("DOMContentLoaded", () => {
     "SECURITY: RSA 4096-bit verified",
     "UI: Pre-rendering glass panels...",
     "READY: Waiting for user signal",
-    'INFO: PRESS "INITIAL SESSION"',
+    'INFO: PRESS "INITIALIZE SESSION" OR HIT [ENTER]',
   ];
 
   const COMMANDS = {
-    help: "Available commands: [about, clear, contact, projects, skills, status]",
+    help: "Available commands: [about, cd <section>, clear, contact, ls, projects, skills, status]\nTip: Use Up/Down arrows for command history.",
+    ls: `Sections: ${VALID_SECTIONS.join(", ")}`,
     about: "Identity: Amateur Developer/Editor\nFocus: Building something interesting!.\nLocation: TH, South East Asia",
-    projects: "Executing search... \n> Video Tool PRO (Video Kit)\n> FreelanceFlow (Financial Management System)",
+    projects: "Executing search...\n> 01 / VideoToolPro (Video Downloader & Merger)\n> 02 / Disk-Activity-Monitor (Windows Disk & Threat Monitor)",
     skills: "Coding: JavaScript, Python, C++, HTML, CSS\nEditing: Premiere Pro, After Effects, CapCut, DaVinci Resolve",
-    contact: "Email: m4rtkl2000@proton.me\nGitHub: github.com/m4rtkl2000-art",
+    contact: "Email: m4rtkl2000@proton.me\nGitHub: github.com/m4rtkl2000-art\nX: x.com/M4RTK_",
     status: "System: Operational\nUptime: 10,432 hours\nLatency: 24ms",
   };
 
@@ -248,14 +286,43 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /**
-   * Processes terminal commands and displays results.
-   * @param {string} cmd - The command entered by the user.
+   * Switches the active content section and optionally syncs the URL hash.
+   * @param {string} target - Section name (e.g. 'home', 'repository').
+   * @param {boolean} updateHash - Whether to update window.location.hash.
    */
-  function execute(cmd) {
+  function switchSection(target, updateHash = true) {
+    if (!VALID_SECTIONS.includes(target)) return false;
+
+    navLinks.forEach((l) => {
+      l.classList.toggle("active", l.getAttribute("data-target") === target);
+    });
+
+    sections.forEach((s) => s.classList.remove("active"));
+    const targetSection = document.getElementById(`${target}-section`);
+    if (targetSection) targetSection.classList.add("active");
+
+    if (viewTitle) viewTitle.innerText = `PATH: //M4RTKL_OS/${target.toUpperCase()}`;
+
+    if (updateHash && window.location.hash !== `#${target}`) {
+      history.replaceState(null, "", `#${target}`);
+    }
+    return true;
+  }
+
+  /**
+   * Processes terminal commands and displays results.
+   * @param {string} rawCmd - The command entered by the user.
+   */
+  function execute(rawCmd) {
     if (!outputLog) return;
-    
+    const cmd = rawCmd.trim().toLowerCase();
+
     const echo = document.createElement("div");
-    echo.innerHTML = `<span class="terminal-text font-bold">root@m4rtkl:~#</span> ${cmd}`;
+    const promptSpan = document.createElement("span");
+    promptSpan.className = "terminal-text font-bold";
+    promptSpan.textContent = "root@m4rtkl:~# ";
+    echo.appendChild(promptSpan);
+    echo.appendChild(document.createTextNode(rawCmd));
     outputLog.appendChild(echo);
 
     const response = document.createElement("div");
@@ -263,11 +330,25 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (cmd === "clear") {
       outputLog.innerHTML = "";
+    } else if (cmd.startsWith("cd ") || cmd.startsWith("open ")) {
+      const target = cmd.split(/\s+/)[1];
+      if (switchSection(target)) {
+        response.textContent = `Navigating to //M4RTKL_OS/${target.toUpperCase()}...`;
+      } else {
+        const err = document.createElement("span");
+        err.className = "text-red-500";
+        err.textContent = `Section not found: ${target || ""} (try 'ls')`;
+        response.appendChild(err);
+      }
+      outputLog.appendChild(response);
     } else if (COMMANDS[cmd]) {
       response.innerText = COMMANDS[cmd];
       outputLog.appendChild(response);
     } else if (cmd !== "") {
-      response.innerHTML = `<span class="text-red-500">Unknown command: ${cmd}</span>`;
+      const err = document.createElement("span");
+      err.className = "text-red-500";
+      err.textContent = `Unknown command: ${cmd}`;
+      response.appendChild(err);
       outputLog.appendChild(response);
     }
 
@@ -295,56 +376,52 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (memText && memBar) {
-      const baseMem = 1.2;
-      const fluctuation = Math.random() * 20;
+      const baseMem = 4.2;
+      const fluctuation = Math.random() * 14;
       const memUsed = (baseMem + fluctuation).toFixed(1);
-      const memPercent = ((parseFloat(memUsed) / 128) * 100).toFixed(0);
-      memText.innerText = `${memUsed}GB / 128GB`;
+      const memPercent = Math.min(100, (parseFloat(memUsed) / 64) * 100).toFixed(0);
+      memText.innerText = `${memUsed}GB / 64GB`;
       memBar.style.width = `${memPercent}%`;
-    }
-  }
-
-  /**
-   * Adds a simulated debug log entry to the console.
-   */
-  function addDebugLog() {
-    if (!debugContent) return;
-    const time = new Date().toLocaleTimeString();
-    const levels = ["INFO", "WARN", "ERROR"];
-    const level = levels[Math.floor(Math.random() * 3)];
-    const msg = "System signal processed successfully";
-    const logEntry = document.createElement("div");
-    
-    const color = level === "ERROR" ? "text-red-500" :
-                 level === "WARN" ? "text-yellow-500" : "text-gray-500";
-
-    logEntry.innerHTML = `<span class="opacity-30">[${time}]</span> <span class="${color} font-bold">[${level}]</span> ${msg}`;
-    debugContent.prepend(logEntry);
-
-    // Limit log history to the last 20 entries
-    if (debugContent.children.length > 20) {
-      debugContent.removeChild(debugContent.lastChild);
     }
   }
 
   // --- INTERFACE EVENT LISTENERS ---
 
-  if (btnInitialize) {
-    btnInitialize.addEventListener("click", () => {
-      bootScreen.classList.add("glitch-active");
+  function initializeSession() {
+    if (!bootScreen || !mainInterface || isBootTransitioning) return;
+    isBootTransitioning = true;
+    bootScreen.classList.add("glitch-active");
+    setTimeout(() => {
+      bootScreen.style.opacity = "0";
+      bootScreen.style.transform = "scale(1.1)";
       setTimeout(() => {
-        bootScreen.style.opacity = "0";
-        bootScreen.style.transform = "scale(1.1)";
-        setTimeout(() => {
-          bootScreen.style.display = "none";
-          bootScreen.classList.remove("glitch-active");
-          mainInterface.style.display = "block";
-          setTimeout(() => (mainInterface.style.opacity = "1"), 50);
-          if (input) input.focus();
-        }, 800);
-      }, 600);
-    });
+        bootScreen.style.display = "none";
+        bootScreen.classList.remove("glitch-active");
+        mainInterface.style.display = "block";
+        setTimeout(() => (mainInterface.style.opacity = "1"), 50);
+        isBootTransitioning = false;
+        if (homeSection && homeSection.classList.contains("active") && input) {
+          input.focus();
+        }
+      }, 800);
+    }, 600);
   }
+
+  if (btnInitialize) {
+    btnInitialize.addEventListener("click", initializeSession);
+  }
+
+  // Allow pressing Enter on the boot screen to initialize session
+  document.addEventListener("keydown", (e) => {
+    if (
+      e.key === "Enter" &&
+      bootScreen &&
+      bootScreen.style.display !== "none" &&
+      !isBootTransitioning
+    ) {
+      initializeSession();
+    }
+  });
 
   if (btnDisconnect) {
     btnDisconnect.addEventListener("click", () => {
@@ -364,44 +441,65 @@ document.addEventListener("DOMContentLoaded", () => {
   navLinks.forEach((link) => {
     link.addEventListener("click", () => {
       const target = link.getAttribute("data-target");
-      
-      // Update navigation active state
-      navLinks.forEach((l) => l.classList.remove("active"));
-      link.classList.add("active");
-      
-      // Toggle content sections
-      sections.forEach((s) => s.classList.remove("active"));
-      const targetSection = document.getElementById(`${target}-section`);
-      if (targetSection) targetSection.classList.add("active");
-      
-      // Update breadcrumb title
-      if (viewTitle) viewTitle.innerText = `PATH: //M4RTKL_OS/${target.toUpperCase()}`;
+      switchSection(target);
     });
+  });
+
+  // Sync section when URL hash changes (e.g. browser back/forward)
+  window.addEventListener("hashchange", () => {
+    const hashTarget = window.location.hash.replace("#", "").toLowerCase();
+    if (VALID_SECTIONS.includes(hashTarget)) {
+      switchSection(hashTarget, false);
+    }
   });
 
   if (input) {
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
-        const val = input.value.trim().toLowerCase();
+        const val = input.value.trim();
+        if (val !== "") {
+          commandHistory.push(val);
+          historyIndex = commandHistory.length;
+        }
         execute(val);
         input.value = "";
+      } else if (e.key === "ArrowUp") {
+        if (commandHistory.length > 0 && historyIndex > 0) {
+          e.preventDefault();
+          historyIndex--;
+          input.value = commandHistory[historyIndex];
+        }
+      } else if (e.key === "ArrowDown") {
+        if (commandHistory.length > 0) {
+          e.preventDefault();
+          if (historyIndex < commandHistory.length - 1) {
+            historyIndex++;
+            input.value = commandHistory[historyIndex];
+          } else {
+            historyIndex = commandHistory.length;
+            input.value = "";
+          }
+        }
       }
     });
   }
 
-  // Maintain terminal focus when clicking the interface
-  document.addEventListener("click", () => {
-    if (mainInterface && mainInterface.style.display === "block" && input) {
-      input.focus();
-    }
-  });
+  // Focus terminal input only when clicking inside the Home terminal area
+  if (homeSection && input) {
+    homeSection.addEventListener("click", (e) => {
+      const tag = e.target.tagName;
+      if (tag !== "A" && tag !== "BUTTON" && tag !== "INPUT" && tag !== "TEXTAREA") {
+        input.focus();
+      }
+    });
+  }
 
   // --- STARTUP PROCESSES ---
+  const initialHash = window.location.hash.replace("#", "").toLowerCase();
+  if (VALID_SECTIONS.includes(initialHash)) {
+    switchSection(initialHash, false);
+  }
   startBootAnimation();
   updateStats();
   setInterval(updateStats, 2000);
-  setInterval(addDebugLog, 1500);
-  
-  // Pre-populate with initial debug logs
-  for (let i = 0; i < 5; i++) addDebugLog();
 });
