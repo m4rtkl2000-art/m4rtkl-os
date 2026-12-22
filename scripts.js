@@ -409,6 +409,36 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Track mouse coordinates (X, Y) and scroll depth (Z) in footer HUD
+  const cursorCoords = document.getElementById("cursor-coords");
+  if (cursorCoords) {
+    let lastX = 0;
+    let lastY = 0;
+    let coordFrame = null;
+
+    const renderCoords = () => {
+      const z = Math.round(window.scrollY);
+      const pad = (n) => String(n).padStart(4, "0");
+      cursorCoords.textContent = `X: ${pad(lastX)} | Y: ${pad(lastY)} | Z: ${pad(z)}`;
+      coordFrame = null;
+    };
+
+    const scheduleRender = () => {
+      if (!coordFrame) {
+        coordFrame = requestAnimationFrame(renderCoords);
+      }
+    };
+
+    document.addEventListener("mousemove", (e) => {
+      lastX = Math.round(e.clientX);
+      lastY = Math.round(e.clientY);
+      scheduleRender();
+    }, { passive: true });
+
+    window.addEventListener("scroll", scheduleRender, { passive: true });
+    renderCoords();
+  }
+
   // --- STARTUP PROCESSES ---
   const initialHash = window.location.hash.replace("#", "").toLowerCase();
   if (VALID_SECTIONS.includes(initialHash)) {
