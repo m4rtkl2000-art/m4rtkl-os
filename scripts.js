@@ -251,7 +251,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ls: `Sections: ${VALID_SECTIONS.join(", ")}`,
     about: "Identity: Amateur Developer / Editor / DIY Maker\nFocus: Building practical tools, ESP32/MCU gadgets & creative DIY projects.\nLocation: TH, South East Asia",
     mcu: "Hardware & DIY Lab:\n> Platform: ESP32 & Microcontrollers (MCU)\n> Interests: IoT, Sensors, Custom Gadgets & Practical DIY Prototyping",
-    projects: "Executing search...\n> 01 / VideoToolPro (Video Downloader & Merger)\n> 02 / Disk-Activity-Monitor (Windows Disk & Threat Monitor)",
+    projects: "Executing search...\n> 01 / VideoToolPro (Video Downloader & Merger)\n> 02 / Disk-Activity-Monitor (Windows Disk & Threat Monitor)\n> 03 / Freelance_tools (Full-Stack Finance, Docs & Tax System)\n> 04 / ELECTRONICS-CALCULATOR-SYSTEM (Python Electronics Calculator)\n> 05 / m4rtkl-os (Cyber-Terminal Portfolio OS)",
     skills: "Coding: JavaScript, Python, C++, Rust, HTML, CSS\nEditing: Premiere Pro, After Effects, CapCut, DaVinci Resolve\nHardware/DIY: ESP32, MCU, Sensors & DIY Prototyping",
     contact: "Email: m4rtkl2000@proton.me\nGitHub: github.com/m4rtkl2000-art\nX: x.com/M4RTK_",
     status: "System: Operational\nUptime: 10,432 hours\nLatency: 24ms",
